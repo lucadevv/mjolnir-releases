@@ -7,8 +7,8 @@
 # VERIFICA el checksum contra SHA256SUMS.txt del MISMO release, y lo instala en ~/.local/bin.
 # No necesita `gh`, ni cuenta de GitHub, ni acceso al repo de código (que es cerrado).
 #
-# ESTE ARCHIVO ES LA FUENTE CANÓNICA: vive en el repo privado (public/install.sh) y el workflow
-# de release lo espeja al root del repo público. Editalo acá, nunca allá.
+# Este archivo se regenera en cada release desde su fuente canónica: cualquier edición hecha
+# directamente en el repo de distribución se pierde en la próxima publicación.
 #
 # Variables de entorno:
 #   MJOLNIR_VERSION=v1.8.0   → instala ese tag en vez del último
