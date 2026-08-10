@@ -62,8 +62,15 @@ echo "· plataforma: ${PLATFORM}"
 # resuelve el tag UNA vez (siguiendo el redirect de /releases/latest) y todo se baja de ahí.
 if [ "$VERSION" = "latest" ]; then
   effective="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/${REPO}/releases/latest" 2>/dev/null || true)"
-  TAG="${effective##*/}"
-  if [ -z "$TAG" ] || [ "$TAG" = "latest" ]; then
+  effective="${effective%%\?*}"   # sin query string
+  effective="${effective%/}"      # sin barra final
+  # OJO: si el repo NO tiene releases, GitHub redirige a `…/releases` (el listado) y `${x##*/}`
+  # devolvería "releases" como si fuera un tag → 404 confuso. Solo aceptamos la forma `…/releases/tag/<X>`.
+  case "$effective" in
+    */releases/tag/*) TAG="${effective##*/}" ;;
+    *)                TAG="" ;;
+  esac
+  if [ -z "$TAG" ]; then
     echo "✗ no pude resolver el último release de ${REPO} (¿sin releases publicados todavía, o sin red?)."
     echo "  Probá con un tag explícito:  MJOLNIR_VERSION=v1.8.0 bash <(curl -fsSL https://raw.githubusercontent.com/${REPO}/main/install.sh)"
     exit 1
