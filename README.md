@@ -116,7 +116,7 @@ mjolnir license status           # plan, modelo (perpetua/suscripción) y qué s
 
 - **Activar es offline, siempre.** `mjolnir license activate <key>` verifica la firma Ed25519 contra las claves públicas embebidas en el binario. No consulta a ningún servidor, ni con perpetua ni con suscripción.
 - **Licencia perpetua: cero red, jamás.** Ni al activar, ni después. El fingerprint de máquina existe pero nunca se transmite.
-- **Suscripción: se renueva sola con un check-in.** Como mucho una vez cada ~24 h (con jitter), colgado de `mjolnir update`, o forzado con `mjolnir license refresh`. Es **no bloqueante**: timeout corto, y si el server no contesta seguís trabajando con tu key local sin que nada se corte.
+- **Suscripción: se renueva sola con un check-in.** No es un demonio corriendo de fondo: es un techo de como mucho una vez cada ~24 h (con jitter) que se consulta cuando pasa alguno de estos tres momentos — arranca el servidor MCP en tu editor, corrés `mjolnir update`, o lo forzás vos con `mjolnir license refresh`. Es **no bloqueante**: timeout corto, y si el server no contesta seguís trabajando con tu key local sin que nada se corte.
 - **Qué viaja en ese check-in:** exactamente `{key, fingerprint, version}`. El `fingerprint` es un hash local de tu máquina y es lo que permite contar los asientos de tu plan. Nunca viaja código, ni rutas, ni nombres de archivos.
 - **Se apaga:** `mjolnir license checkin off` (o `MJOLNIR_LICENSE_CHECKIN=0`) apaga el check-in entero — ahí renovás pegando la key nueva a mano. `MJOLNIR_LICENSE_FINGERPRINT=0` deja el check-in prendido pero sin el fingerprint.
 - **Se puede auditar antes de que pase:** `mjolnir license status` imprime el endpoint y el body literal que se enviaría.

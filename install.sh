@@ -138,13 +138,43 @@ mv "${TMP_DIR}/${ASSET}" "${BIN_PATH}.new"
 mv -f "${BIN_PATH}.new" "$BIN_PATH"
 echo "✓ instalado → ${BIN_PATH}  ($("$BIN_PATH" --version 2>/dev/null || echo '?'))"
 
-# ── 6) registrar el MCP en Claude Code (best-effort) ────────────────────────────
-if [ "${MJOLNIR_NO_MCP:-0}" != "1" ] && command -v claude >/dev/null 2>&1; then
-  if claude mcp add -s user mjolnir -- mjolnir mcp >/dev/null 2>&1; then
-    echo "✓ MCP 'mjolnir' registrado en Claude Code (scope user) — verificá con: claude mcp list"
+# ── 6) registrar el MCP en los editores ─────────────────────────────────────────
+# RUTA ABSOLUTA, NO el comando pelado. Por qué: los editores de GUI en macOS los lanza launchd, que NO
+# corre path_helper ni sourcea ningún rc file — el editor (y por herencia cada MCP que spawnea) recibe
+# un PATH pelado; hay casos reales con exactamente "/usr/bin:/bin:/usr/sbin:/sbin", donde ~/.local/bin
+# NO está. Con el comando pelado el MCP anda en Claude Code CLI (que hereda el PATH de tu terminal) y
+# FALLA EN SILENCIO en Cursor/Windsurf/Zed abiertos desde el Dock. La doc de MCP lo dice sin vueltas:
+# "Always use absolute paths in your configuration."
+#
+# Y además PATH explícito en el env: la ruta absoluta hace arrancar a mjolnir, pero los SUBPROCESOS que
+# mjolnir spawnee heredarían igual el PATH mutilado del editor. El env cubre ese segundo salto.
+if [ "${MJOLNIR_NO_MCP:-0}" != "1" ]; then
+  MCP_PATH_ENV="${BIN_DIR}:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+
+  # El propio binario sabe registrar TODOS los editores instalados, cada uno en SU formato (las claves
+  # no son intercambiables: mcpServers / mcp / context_servers / servers). Es el camino preferido.
+  #
+  # GATE DE VERSIÓN — no es paranoia: en un binario ANTERIOR a MCP_INSTALL_MIN el subcomando no existe
+  # y `mjolnir mcp install` se interpreta como `mjolnir mcp <ruta="install">` → ARRANCA EL SERVIDOR
+  # STDIO Y SE CUELGA para siempre, colgando el instalador. Con MJOLNIR_VERSION=v1.9.0 (pinneado) eso
+  # es un escenario REAL. El `</dev/null` de abajo es el cinturón además del tirante.
+  MCP_INSTALL_MIN="1.13.0"
+  installed_ver="$("$BIN_PATH" --version 2>/dev/null | tr -cd '0-9.\n' | head -n1)"
+  has_mcp_install=0
+  if [ -n "$installed_ver" ] && [ "$(printf '%s\n%s\n' "$MCP_INSTALL_MIN" "$installed_ver" | sort -V | head -n1)" = "$MCP_INSTALL_MIN" ]; then
+    has_mcp_install=1
+  fi
+
+  if [ "$has_mcp_install" = "1" ] && "$BIN_PATH" mcp install >/dev/null 2>&1 </dev/null; then
+    echo "✓ MCP 'mjolnir' registrado en los editores detectados — detalle: mjolnir mcp install --dry-run"
+    echo "  verificá desde la perspectiva del EDITOR con: mjolnir doctor"
+  elif command -v claude >/dev/null 2>&1 &&
+    claude mcp add -s user mjolnir -e "PATH=${MCP_PATH_ENV}" -- "$BIN_PATH" mcp >/dev/null 2>&1 </dev/null; then
+    echo "✓ MCP 'mjolnir' registrado en Claude Code (scope user, ruta absoluta) — verificá con: claude mcp list"
   else
     echo "· no pude registrar el MCP automáticamente (¿ya existía?). Snippet para tu .mcp.json:"
-    echo '    {"mcpServers":{"mjolnir":{"type":"stdio","command":"mjolnir","args":["mcp"]}}}'
+    echo "    {\"mcpServers\":{\"mjolnir\":{\"type\":\"stdio\",\"command\":\"${BIN_PATH}\",\"args\":[\"mcp\"],\"env\":{\"PATH\":\"${MCP_PATH_ENV}\"}}}}"
+    echo "  (ruta ABSOLUTA a propósito: un comando pelado no resuelve en el PATH que launchd le da a un editor de GUI)"
   fi
 fi
 
